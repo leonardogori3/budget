@@ -102,3 +102,76 @@ main{padding-top:calc(30px + env(safe-area-inset-top));padding-bottom:130px}
 /* Dissolvenza morbida in alto, senza un bordo visibile. */
 body::before{height:48px;background:linear-gradient(#fff 0,#fff 8%,rgba(255,255,255,.92) 30%,rgba(255,255,255,.65) 55%,rgba(255,255,255,.3) 78%,rgba(255,255,255,0))}
 main{padding-top:calc(42px + env(safe-area-inset-top))}
+/* Saldo in evidenza, altri riquadri grigio-azzurri su sfondo bianco. */
+.glass,.dock.glass{background:#f3f5fc;border-color:transparent;box-shadow:none}
+.dock.glass{box-shadow:0 3px 12px rgba(40,60,130,.12)}
+.month button{border-color:transparent}
+.glass.hero{background:linear-gradient(140deg,#2f6bff,#7b5cf0);color:#fff;box-shadow:0 8px 22px rgba(60,90,220,.28)}
+.hero h2,.hero .muted{color:rgba(255,255,255,.86)}
+/* Grafico del risparmio. */
+.trend{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:10px;text-align:center}
+.trend div{display:flex;flex-direction:column}
+.trend small{font-size:11px;min-height:16px;white-space:nowrap}
+.trend span{display:flex;justify-content:center;height:72px;align-items:flex-end;border-bottom:1px solid rgba(25,40,90,.15)}
+.trend span.down{align-items:flex-start;border-bottom:0}
+.trend i{display:block;width:60%;max-width:34px;border-radius:7px 7px 0 0;background:var(--in);opacity:.55}
+.trend .down i{border-radius:0 0 7px 7px;background:var(--out)}
+.trend .on i{opacity:1}
+.trend .on small:last-child{font-weight:700}
+/* Stessa sfumatura del saldo per i comandi principali. */
+.dock #add,button.primary,.seg button.on{background:linear-gradient(140deg,#2f6bff,#7b5cf0)!important;color:#fff;border-color:transparent}
+/* Finestra di inserimento: stessi colori dei riquadri, senza bordi. */
+dialog.glass,dialog{background:#fff}
+input,select,dialog input,dialog select,dialog button:not(.on):not(.primary){background-color:#f3f5fc;border:1px solid transparent}
+.glass input,.glass select{background-color:#fff}
+dialog.glass input,dialog.glass select{background-color:#f3f5fc}
+/* Movimenti per giorno. */
+.day header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.day header h2{margin:0;text-align:left;text-transform:capitalize}
+.day header span{font-size:13px;font-weight:600;white-space:nowrap}
+/* Categorie. */
+.group{margin:6px 4px -4px;text-align:left}
+.cat .head{display:flex;align-items:center;gap:8px;width:100%;padding:0;background:none;border:0;border-radius:0;text-align:left}
+.cat .head b{flex:1;min-width:0}
+.cat .head span{font-size:13px}
+.cat .chips{justify-content:flex-start;margin-top:12px}
+.cat .chips button{background:#fff;border:1px solid transparent}
+.cat .chips .add{background:transparent;border:1px dashed rgba(25,40,90,.25)}
+/* Icone di categoria. */
+.ico{display:inline-grid;place-items:center;flex:none;width:34px;height:34px;border-radius:12px;background:color-mix(in srgb,var(--c) 17%,#fff);color:var(--c)}
+.ico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.row .grow{flex:1;text-align:left}
+.center{text-align:center}
+/* Barre di avanzamento. */
+.bar{display:block;height:7px;border-radius:4px;background:rgba(25,40,90,.1);margin:5px 0 3px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px}
+.ring{position:relative}
+.ring p{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0 0 8px;pointer-events:none}
+.ring p b{font-size:20px}
+/* Spese rapide. */
+.quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.quick button{display:flex;align-items:center;gap:8px;padding:8px;border-radius:18px;background:#fff;text-align:left;min-width:0}
+.quick span:last-child{display:flex;flex-direction:column;min-width:0;font-size:13px}
+/* Righe di bottoni che scorrono. */
+.scroll{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:1px 0}
+.scroll button{flex:none;display:flex;align-items:center;gap:6px;white-space:nowrap;background:#f3f5fc;border:1px solid transparent}
+.scroll button.on{background:linear-gradient(140deg,#2f6bff,#7b5cf0)!important;color:#fff}
+dialog [data-cats]{display:flex;flex-direction:column;gap:6px}
+dialog .scroll button{padding:5px 12px 5px 6px}
+dialog .scroll .ico{width:26px;height:26px;border-radius:9px}
+dialog .scroll.small button{padding:6px 12px;font-size:13px}
+dialog .scroll.small:empty{display:none}
+.filters,.stack{display:flex;flex-direction:column;gap:8px}
+.stack{gap:14px}
+.filters input{width:100%;background:#f3f5fc;border:0}
+/* Finestra che sale dal basso. */
+dialog{margin:auto auto 0;width:100%;max-width:480px;border-radius:28px 28px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+dialog[open]{animation:rise .24s ease-out}
+dialog::backdrop{background:rgba(15,25,60,.28)}
+@keyframes rise{from{transform:translateY(40px);opacity:0}}
+@media (prefers-reduced-motion:reduce){dialog[open]{animation:none}}
+.trend span.zero{height:0}
+section.glass>.chips{justify-content:center}
+/* Finestra come riquadro al centro (popup). */
+dialog{margin:auto;width:min(90vw,400px);border-radius:28px;padding:16px;box-shadow:0 18px 50px rgba(15,25,60,.25)}
+@keyframes rise{from{transform:scale(.93);opacity:0}}

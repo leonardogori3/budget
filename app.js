@@ -10,6 +10,21 @@ const monthName = m => new Date(m + '-15').toLocaleDateString('it-IT', { month: 
 const dayName = d => new Date(d + 'T12:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
 
 let view = 'home', month = today().slice(0, 7);
+let query = '', fcat = '', facc = '';
+
+const ICONS = {
+  cibo: 'M7 3v7a2 2 0 0 0 4 0V3M9 3v18M17 21V3c-2.5 1.5-3.5 4.5-3.5 9H17',
+  trasporti: 'M6 16V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v10H6zM6 11h12M9 13.5h.01M15 13.5h.01M8 16l-2 4M16 16l2 4',
+  abbonamenti: 'M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4',
+  musica: 'M9 18V5l11-2v13M9 18a3 2.5 0 1 1-6 0a3 2.5 0 1 1 6 0M20 16a3 2.5 0 1 1-6 0a3 2.5 0 1 1 6 0',
+  cultura: 'M12 6C10 4.5 7 4 3 4.5v14c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5v-14c-4-.5-7 0-9 1.5zM12 6v14',
+  acquisti: 'M5 8h14l-1 13H6L5 8zM8.5 10V7a3.5 3.5 0 0 1 7 0v3',
+  altro: 'M6 12h.01M12 12h.01M18 12h.01',
+  entrate: 'M12 4v12M7 11l5 5 5-5M5 20h14',
+  tr: 'M4 8h15l-4-4M20 16H5l4 4',
+  tag: 'M4 4h7l9 9-7 7-9-9V4zM8.5 8.5h.01',
+};
+const icon = c => `<span class="ico" style="--c:${esc(c?.color || '#8a93a8')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[c?.id] || ICONS.tag}"/></svg></span>`;
 
 const txs = () => Object.values(state.txs).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
 const cats = () => state.config.categories;
@@ -67,8 +82,58 @@ const txRow = t => {
   const cls = t.type === 'in' ? 'in' : t.type === 'out' ? 'out' : '';
   const sign = t.type === 'in' ? '+' : t.type === 'out' ? '−' : '';
   const who = t.type === 'tr' ? 'Trasferimento' : ACCOUNTS[t.account];
-  return `<button class="row" data-edit="${esc(t.id)}"><span>${esc(label(t))}<br><small class="muted">${dayName(t.date)} · ${who}${t.note ? ' · ' + esc(t.note) : ''}</small></span><b class="${cls}">${sign}${euro(t.amount)}</b></button>`;
+  return `<button class="row" data-edit="${esc(t.id)}">${icon(t.type === 'tr' ? { id: 'tr', color: '#4c7dff' } : findCat(t.cat))}<span class="grow">${esc(label(t))}<br><small class="muted">${dayName(t.date)} · ${who}${t.note ? ' · ' + esc(t.note) : ''}</small></span><b class="${cls}">${sign}${euro(t.amount)}</b></button>`;
 };
+
+// Risparmio = entrate meno uscite del mese (gli spostamenti non contano). Sei mesi, senza andare prima della partenza.
+function savings(all) {
+  const start = state.config.start.slice(0, 7);
+  let first = month;
+  for (let i = 0; i < 5 && first > start; i++) first = prevMonth(first);
+  const months = [first];
+  while (months.length < 6) months.push(nextMonth(months.at(-1)));
+  const saved = m => all.filter(t => t.date.startsWith(m) && t.type !== 'tr').reduce((a, t) => a + (t.type === 'in' ? t.amount : -t.amount), 0);
+  const values = months.map(saved), max = Math.max(1, ...values.map(Math.abs)), negative = values.some(v => v < 0), positive = !negative || values.some(v => v > 0);
+  const short = c => (c > 0 ? '+' : c < 0 ? '−' : '') + Math.round(Math.abs(c) / 100).toLocaleString('it-IT');
+  const now = saved(month);
+  const bar = (v, show) => show ? `<i style="height:${Math.max(3, Math.abs(v) / max * 70)}px"></i>` : '';
+  return `<section class="glass wide"><h2>Risparmio del mese</h2>
+    <div class="big ${now < 0 ? 'out' : 'in'}">${now > 0 ? '+' : now < 0 ? '−' : ''}${euro(Math.abs(now))}</div>
+    <div class="trend${negative ? ' negative' : ''}">${months.map((m, i) => {
+      const v = values[i];
+      return `<div class="${m === month ? 'on' : ''}"><small class="${v < 0 ? 'out' : v > 0 ? 'in' : 'muted'}">${v ? short(v) : ''}</small>
+        ${positive ? `<span class="up">${bar(v, v > 0)}</span>` : '<span class="zero"></span>'}${negative ? `<span class="down">${bar(v, v < 0)}</span>` : ''}
+        <small>${new Date(m + '-15').toLocaleDateString('it-IT', { month: 'short' })}</small></div>`;
+    }).join('')}</div></section>`;
+}
+
+// Spese rapide: quelle ripetute almeno 3 volte negli ultimi 90 giorni, con l'importo più frequente.
+function frequent(all) {
+  const since = new Date(Date.parse(today()) - 90 * 864e5).toISOString().slice(0, 10);
+  const groups = {};
+  for (const t of all) if (t.type === 'out' && t.date >= since && findCat(t.cat)) (groups[`${t.cat}|${t.sub}`] ||= []).push(t);
+  return Object.values(groups).filter(g => g.length >= 3).sort((a, b) => b.length - a.length).slice(0, 4).map(g => {
+    const count = a => g.filter(t => t.amount === a).length;
+    const amount = g.reduce((best, t) => count(t.amount) > count(best) ? t.amount : best, g[0].amount);
+    return { ...g[0], amount };
+  });
+}
+
+function quick(all) {
+  const items = month === today().slice(0, 7) ? frequent(all) : [];
+  return items.length ? `<section class="glass wide"><h2>Spese rapide</h2><div class="quick">${items.map(t =>
+    `<button data-quick="${esc(t.id)}">${icon(findCat(t.cat))}<span>${esc(label(t))}<b>${euro(t.amount)}</b></span></button>`).join('')}</div></section>` : '';
+}
+
+const progress = (value, max, color) => `<span class="bar"><i style="width:${Math.min(100, Math.max(0, value / max * 100))}%;background:${esc(color)}"></i></span>`;
+
+function goalCard(total) {
+  const g = state.config.goal;
+  if (!g) return '<section class="glass wide"><h2>Obiettivo</h2><div class="chips"><button data-act="goal">+ Imposta un obiettivo</button></div></section>';
+  const left = g.amount - total;
+  return `<section class="glass wide"><h2>Obiettivo: ${esc(g.name)}</h2><div class="big">${euro(Math.max(0, Math.min(total, g.amount)))} <span class="muted">di ${euro(g.amount)}</span></div>
+    ${progress(total, g.amount, '#6b5cf4')}<p class="muted center">${left > 0 ? `Mancano ${euro(left)}` : 'Raggiunto'}</p><div class="chips"><button data-act="goal">Modifica</button></div></section>`;
+}
 
 function home() {
   const all = txs(), inMonth = all.filter(t => t.date.startsWith(month));
@@ -82,40 +147,75 @@ function home() {
     const bySub = {};
     list.forEach(t => bySub[label(t)] = (bySub[label(t)] || 0) + t.amount);
     return { ...c, value: list.reduce((a, t) => a + t.amount, 0), bySub };
-  }).filter(c => c.value).sort((a, b) => b.value - a.value);
+  }).filter(c => c.value || c.budget).sort((a, b) => b.value - a.value);
   const known = groups.reduce((a, g) => a + g.value, 0);
   if (spent > known) groups.push({ name: 'Senza categoria', color: '#777', value: spent - known, bySub: {} });
 
   let at = 0;
-  const slices = groups.map(g => `${g.color} ${at / spent * 100}% ${(at += g.value) / spent * 100}%`).join(',');
+  const slices = groups.filter(g => g.value).map(g => `${g.color} ${at / spent * 100}% ${(at += g.value) / spent * 100}%`).join(',');
 
   return monthBar() + loginBox() + `
-  <section class="glass wide"><h2>Saldo</h2><div class="total">${euro(sum(now))}</div>
+  <section class="glass wide hero"><h2>Saldo</h2><div class="total">${euro(sum(now))}</div>
     <p class="muted">Inizio mese: ${euro(sum(opening))}</p></section>
   <div class="accounts wide">${Object.entries(ACCOUNTS).map(([k, n]) => `<div class="glass"><span class="muted">${n}</span><b>${euro(now[k])}</b></div>`).join('')}</div>
+  ${quick(all)}
   <div class="two wide">
     <section class="glass"><h2>Entrate</h2><div class="big in">${euro(total('in'))}</div></section>
     <section class="glass"><h2>Uscite</h2><div class="big out">${euro(spent)}</div></section></div>
-  <section class="glass"><h2>Spese per categoria</h2>${spent ? `<div class="donut" style="background:conic-gradient(${slices})"></div>` +
-    groups.map(g => `<details><summary class="row"><span><i class="dot" style="background:${esc(g.color)}"></i>${esc(g.name)}</span><b>${euro(g.value)}</b></summary>${Object.entries(g.bySub).map(([n, v]) => `<div class="row sub"><span>${esc(n)}</span><b>${euro(v)}</b></div>`).join('')}</details>`).join('')
-    : '<p class="muted">Nessuna spesa in questo mese.</p>'}</section>
+  ${savings(all)}
+  ${goalCard(sum(now))}
+  <section class="glass"><h2>Spese per categoria</h2>${spent ? `<div class="ring"><div class="donut" style="background:conic-gradient(${slices})"></div><p><b>${euro(spent)}</b><small class="muted">spesi</small></p></div>` : groups.length ? '' : '<p class="muted">Nessuna spesa in questo mese.</p>'}${
+    groups.map(g => `<details><summary class="row">${icon(g)}<span class="grow">${esc(g.name)}${spent && g.value ? ` <small class="muted">${Math.round(g.value / spent * 100)}%</small>` : ''}${g.budget ? progress(g.value, g.budget, g.value > g.budget ? '#c0262f' : g.color) +
+      `<small class="${g.value > g.budget ? 'out' : 'muted'}">${g.value > g.budget ? `Sforato di ${euro(g.value - g.budget)}` : `Restano ${euro(g.budget - g.value)} di ${euro(g.budget)}`}</small>` : ''}</span><b>${euro(g.value)}</b></summary>${Object.entries(g.bySub).map(([n, v]) => `<div class="row sub"><span>${esc(n)}</span><b>${euro(v)}</b></div>`).join('')}</details>`).join('')}</section>
   <section class="glass"><h2>Ultimi movimenti</h2>${inMonth.slice(0, 5).map(txRow).join('') || '<p class="muted">Tocca + per aggiungere il primo.</p>'}</section>`;
 }
 
+function results() {
+  const q = query.trim().toLowerCase(), filtering = q || fcat || facc;
+  const found = txs().filter(t => (filtering || t.date.startsWith(month))
+    && (!fcat || t.cat === fcat) && (!facc || t.account === facc || t.to === facc)
+    && (!q || `${label(t)} ${findCat(t.cat)?.name || ''} ${t.note || ''} ${euro(t.amount)}`.toLowerCase().includes(q)));
+  const days = [...new Set(found.map(t => t.date))];
+  const head = filtering ? `<p class="muted center">${found.length} ${found.length === 1 ? 'risultato' : 'risultati'} in tutti i mesi</p>` : '';
+  return head + (days.map(d => {
+    const list = found.filter(t => t.date === d);
+    const net = list.reduce((a, t) => a + (t.type === 'in' ? t.amount : t.type === 'out' ? -t.amount : 0), 0);
+    return `<section class="glass day"><header><h2>${new Date(d + 'T12:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+      <span class="${net > 0 ? 'in' : net < 0 ? 'out' : 'muted'}">${net > 0 ? '+' : net < 0 ? '−' : ''}${euro(Math.abs(net))}</span></header>${list.map(txRow).join('')}</section>`;
+  }).join('') || '<section class="glass"><p class="muted">Nessun movimento.</p></section>');
+}
+
 function list() {
-  const inMonth = txs().filter(t => t.date.startsWith(month));
-  return monthBar() + `<section class="glass wide">${inMonth.map(txRow).join('') || '<p class="muted">Nessun movimento in questo mese.</p>'}</section>`;
+  const chip = (attr, value, on, text) => `<button data-${attr}="${esc(value)}" class="${value === on ? 'on' : ''}">${text}</button>`;
+  return monthBar() + `<div class="wide filters"><input id="q" type="search" placeholder="Cerca per nome, nota o importo" value="${esc(query)}">
+    <div class="scroll">${chip('fcat', '', fcat, 'Tutte')}${cats().map(c => chip('fcat', c.id, fcat, esc(c.name))).join('')}</div>
+    <div class="scroll">${chip('facc', '', facc, 'Tutti i conti')}${Object.entries(ACCOUNTS).map(([k, n]) => chip('facc', k, facc, n)).join('')}</div></div>
+    <div class="wide stack" id="results">${results()}</div>`;
+}
+
+function yearCard() {
+  const year = month.slice(0, 4), inYear = txs().filter(t => t.date.startsWith(year));
+  const total = type => inYear.filter(t => t.type === type).reduce((a, t) => a + t.amount, 0);
+  const income = total('in'), spent = total('out'), saved = income - spent;
+  const groups = cats().filter(c => !c.income).map(c => ({ ...c, value: inYear.filter(t => t.type === 'out' && t.cat === c.id).reduce((a, t) => a + t.amount, 0) }))
+    .filter(c => c.value).sort((a, b) => b.value - a.value);
+  return `<section class="glass wide"><h2>Riepilogo ${year}</h2>
+    <div class="row"><span>Entrate</span><b class="in">${euro(income)}</b></div>
+    <div class="row"><span>Uscite</span><b class="out">${euro(spent)}</b></div>
+    <div class="row"><span>Risparmio</span><b>${saved < 0 ? '−' : ''}${euro(Math.abs(saved))}</b></div>
+    ${groups.map(g => `<div class="row">${icon(g)}<span class="grow">${esc(g.name)}${progress(g.value, groups[0].value, g.color)}</span><b>${euro(g.value)}</b></div>`).join('')}</section>`;
 }
 
 function catsView() {
-  return cats().map(c => `<section class="glass"><div class="row"><span><i class="dot" style="background:${esc(c.color)}"></i><b>${esc(c.name)}</b></span><button data-cat="${esc(c.id)}">Modifica</button></div>
-    <div class="chips">${c.subs.map(s => `<button data-cat="${esc(c.id)}" data-sub="${esc(s.id)}">${esc(s.name)}</button>`).join('')}<button data-cat="${esc(c.id)}" data-sub="">+ sottocategoria</button></div></section>`).join('')
-    + '<button class="primary wide" data-cat="">Nuova categoria di spesa</button>';
+  const card = c => `<section class="glass cat"><button class="head" data-cat="${esc(c.id)}" aria-label="Modifica ${esc(c.name)}">${icon(c)}<b>${esc(c.name)}</b><span class="muted">Modifica ›</span></button>
+    <div class="chips">${c.subs.map(s => `<button data-cat="${esc(c.id)}" data-sub="${esc(s.id)}">${esc(s.name)}</button>`).join('')}<button class="add" data-cat="${esc(c.id)}" data-sub="">+ Aggiungi</button></div></section>`;
+  const group = (title, income) => `<h2 class="group wide">${title}</h2>` + cats().filter(c => c.income === income).map(card).join('');
+  return group('Uscite', false) + '<button class="primary wide" data-cat="">Nuova categoria di spesa</button>' + group('Entrate', true);
 }
 
 function settings() {
   const c = state.config;
-  return loginBox() + (state.user ? `<section class="glass wide"><h2>Account</h2><p>${esc(state.user.email)}</p><div class="chips"><button data-act="logout">Esci</button></div></section>` : '')
+  return yearCard() + loginBox() + (state.user ? `<section class="glass wide"><h2>Account</h2><p>${esc(state.user.email)}</p><div class="chips"><button data-act="logout">Esci</button></div></section>` : '')
     + (!state.cloud ? '<section class="glass wide"><h2>Sincronizzazione non configurata</h2><p class="muted">I dati restano solo su questo dispositivo. Segui LEGGIMI.md.</p></section>' : '')
     + `<section class="glass wide"><h2>Saldi di partenza (${dayName(c.start)})</h2>
     ${Object.entries(ACCOUNTS).map(([k, n]) => `<div class="row"><span>${n}</span><b>${euro(c.initial[k])}</b></div>`).join('')}
@@ -146,13 +246,14 @@ function armDelete(form, run) {
   };
 }
 
-function editTx(id) {
+function editTx(id, preset) {
   const old = state.txs[id];
-  const t = old ? { ...old } : { type: 'out', date: today() < state.config.start ? state.config.start : today(), account: 'contanti', to: 'conto' };
+  const day = today() < state.config.start ? state.config.start : today();
+  const t = old ? { ...old } : { type: 'out', account: 'contanti', to: 'conto', ...preset, date: day };
   const form = openSheet(`
     <div class="seg">${[['out', 'Uscita'], ['in', 'Entrata'], ['tr', 'Sposta']].map(([v, n]) => `<button type="button" data-type="${v}">${n}</button>`).join('')}</div>
     <label>Importo (€)<input class="amount" name="amount" inputmode="decimal" placeholder="0,00" value="${t.amount ? (t.amount / 100).toFixed(2).replace('.', ',') : ''}"></label>
-    <div class="two" data-cats><label>Categoria<select name="cat"></select></label><label>Sottocategoria<select name="sub"></select></label></div>
+    <div data-cats><input type="hidden" name="cat"><input type="hidden" name="sub"><div class="scroll" data-catlist></div><div class="scroll small" data-sublist></div></div>
     <div class="two"><label><span data-from>Conto</span><select name="account">${options(Object.entries(ACCOUNTS), t.account)}</select></label>
       <label data-to>Verso<select name="to">${options(Object.entries(ACCOUNTS), t.to || 'conto')}</select></label></div>
     <label>Data<input name="date" type="date" min="${state.config.start}" value="${t.date}"></label>
@@ -167,9 +268,23 @@ function editTx(id) {
     month = tx.date.slice(0, 7);
     saveTx(tx);
   });
-  const fillSubs = () => {
+  // Scelta a bottoni: la categoria riempie la riga delle sottocategorie.
+  const chips = (box, items, value, pick) => {
+    box.innerHTML = items.map(([v, n, c]) => `<button type="button" data-v="${esc(v)}" class="${v === value ? 'on' : ''}">${c ? icon(c) : ''}${esc(n)}</button>`).join('');
+    box.querySelectorAll('button').forEach(b => b.onclick = () => pick(b.dataset.v));
+    const on = box.querySelector('.on');
+    if (on) box.scrollLeft = on.offsetLeft - box.offsetLeft - 24;
+  };
+  const fillSubs = id => {
+    form.sub.value = id;
     const c = findCat(form.cat.value);
-    form.sub.innerHTML = options([['', '—'], ...(c?.subs || []).map(s => [s.id, s.name])], t.sub);
+    chips(form.querySelector('[data-sublist]'), (c?.subs || []).map(s => [s.id, s.name]), id, v => fillSubs(v === form.sub.value ? '' : v));
+  };
+  const fillCats = (id, subId) => {
+    const list = cats().filter(c => c.income === (t.type === 'in'));
+    form.cat.value = list.some(c => c.id === id) ? id : list[0]?.id || '';
+    chips(form.querySelector('[data-catlist]'), list.map(c => [c.id, c.name, c]), form.cat.value, v => fillCats(v, ''));
+    fillSubs(subId);
   };
   const setType = type => {
     t.type = type;
@@ -177,11 +292,9 @@ function editTx(id) {
     form.querySelector('[data-cats]').hidden = type === 'tr';
     form.querySelector('[data-to]').hidden = type !== 'tr';
     form.querySelector('[data-from]').textContent = type === 'tr' ? 'Da' : 'Conto';
-    form.cat.innerHTML = options(cats().filter(c => c.income === (type === 'in')).map(c => [c.id, c.name]), t.cat);
-    fillSubs();
+    fillCats(t.cat, t.sub);
   };
   form.querySelectorAll('[data-type]').forEach(b => b.onclick = () => setType(b.dataset.type));
-  form.cat.onchange = fillSubs;
   setType(t.type);
   armDelete(form, () => deleteTx(old.id));
 }
@@ -197,13 +310,16 @@ function editCategory(catId, subId) {
   const form = openSheet(`
     <label>${isSub ? 'Sottocategoria' : 'Categoria'}<input name="title" maxlength="40" value="${esc(item?.name)}"></label>
     ${isSub ? '' : `<label>Colore<input name="color" type="color" value="${esc(item?.color || '#4c7dff')}"></label>`}
+    ${isSub || c?.income ? '' : `<label>Tetto mensile (€, facoltativo)<input name="budget" inputmode="decimal" value="${item?.budget ? (item.budget / 100).toFixed(2).replace('.', ',') : ''}"></label>`}
     ${used ? '<p class="muted">Ha dei movimenti: puoi rinominarla ma non eliminarla.</p>' : ''}
     ${buttons(item && !used && !last)}`, f => {
     const name = f.title.value.trim();
     if (!name) return 'Scrivi un nome.';
-    if (item) { item.name = name; if (!isSub) item.color = f.color.value; }
+    const budget = f.budget?.value.trim() ? parseAmount(f.budget.value) : 0;
+    if (budget === null) return 'Tetto non valido.';
+    if (item) { item.name = name; if (!isSub) { item.color = f.color.value; if (f.budget) item.budget = budget; } }
     else if (isSub) c.subs.push({ id: uid(), name });
-    else config.categories.push({ id: uid(), name, color: f.color.value, income: false, subs: [] });
+    else config.categories.push({ id: uid(), name, color: f.color.value, income: false, subs: [], budget });
     saveConfig(config);
   });
   armDelete(form, () => {
@@ -225,6 +341,18 @@ function editInitial() {
   });
 }
 
+function editGoal() {
+  const config = structuredClone(state.config), g = config.goal;
+  const form = openSheet(`<label>Obiettivo<input name="title" maxlength="40" placeholder="Chitarra" value="${esc(g?.name)}"></label>
+    <label>Cifra (€)<input name="amount" inputmode="decimal" value="${g ? (g.amount / 100).toFixed(2).replace('.', ',') : ''}"></label>${buttons(!!g)}`, f => {
+    const amount = parseAmount(f.amount.value);
+    if (!f.title.value.trim() || !amount) return 'Scrivi un nome e una cifra.';
+    config.goal = { name: f.title.value.trim(), amount };
+    saveConfig(config);
+  });
+  armDelete(form, () => { delete config.goal; saveConfig(config); });
+}
+
 function exportCsv() {
   // L'apostrofo impedisce a Excel di leggere un testo come formula.
   const cell = v => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
@@ -241,6 +369,16 @@ function exportCsv() {
   a.click();
 }
 
+const enter = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+  || app.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
+
+// La ricerca aggiorna solo i risultati, così il cursore resta dov'è.
+app.addEventListener('input', e => {
+  if (e.target.id !== 'q') return;
+  query = e.target.value;
+  $('#results').innerHTML = results();
+});
+
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -249,13 +387,22 @@ document.addEventListener('click', e => {
   if (d.view) {
     view = d.view;
     document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('on', x === b));
-    return render();
+    render();
+    window.scrollTo(0, 0);
+    return enter();
   }
   if ('close' in d) return sheet.close();
   if (d.edit) return editTx(d.edit);
+  if (d.quick) {
+    const { type, cat, sub, account, amount } = state.txs[d.quick];
+    return editTx(undefined, { type, cat, sub, account, amount });
+  }
+  if ('fcat' in d) { fcat = d.fcat; return render(); }
+  if ('facc' in d) { facc = d.facc; return render(); }
+  if (d.act === 'goal') return editGoal();
   if ('cat' in d) return editCategory(d.cat, d.sub);
-  if (d.act === 'prev') { month = prevMonth(month); render(); }
-  if (d.act === 'next') { month = nextMonth(month); render(); }
+  if (d.act === 'prev') { month = prevMonth(month); render(); enter(); }
+  if (d.act === 'next') { month = nextMonth(month); render(); enter(); }
   if (d.act === 'login') login();
   if (d.act === 'logout') logout();
   if (d.act === 'initial') editInitial();
