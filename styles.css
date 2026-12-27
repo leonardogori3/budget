@@ -1,8 +1,10 @@
 :root{color-scheme:light dark;--text:#10142a;--muted:#566081;--bg:#e9eefb;--glass:rgba(255,255,255,.45);--edge:rgba(255,255,255,.75);--in:#0a7f43;--out:#c0262f;--accent:#2f6bff}
 @media (prefers-color-scheme:dark){:root{--text:#f2f4ff;--muted:#a9b0cc;--bg:#0b0d18;--glass:rgba(40,44,70,.45);--edge:rgba(255,255,255,.16);--in:#4ade80;--out:#ff7b81;--accent:#6f9bff}}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font:16px/1.4 system-ui,"Segoe UI",Roboto,sans-serif;color:var(--text);background:var(--bg);min-height:100dvh}
-.blobs{position:fixed;inset:0;overflow:hidden;z-index:-1}
+html{background:var(--bg);touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{font:16px/1.4 system-ui,"Segoe UI",Roboto,sans-serif;color:var(--text);min-height:100dvh;overflow-x:hidden}
+/* Il colore sfuma fino a sparire in alto e in basso, così i bordi sono uguali alle barre di sistema. */
+.blobs{position:fixed;inset:0;overflow:hidden;z-index:-1;-webkit-mask:linear-gradient(transparent,#000 18%,#000 72%,transparent);mask:linear-gradient(transparent,#000 18%,#000 72%,transparent)}
 .blobs i{position:absolute;width:65vmax;height:65vmax;border-radius:50%;opacity:.55;animation:float 22s ease-in-out infinite alternate}
 .blobs i:nth-child(1){background:radial-gradient(circle,#6ea8ff,transparent 65%);top:-22vmax;left:-20vmax}
 .blobs i:nth-child(2){background:radial-gradient(circle,#c58bff,transparent 65%);top:20vmax;right:-30vmax;animation-delay:-7s}
@@ -10,17 +12,19 @@ body{font:16px/1.4 system-ui,"Segoe UI",Roboto,sans-serif;color:var(--text);back
 @keyframes float{to{transform:translate(6vmax,4vmax) scale(1.12)}}
 @media (prefers-reduced-motion:reduce){.blobs i{animation:none}}
 .glass{background:var(--glass);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1px solid var(--edge);border-radius:28px;box-shadow:inset 0 1px 1px var(--edge),inset 0 -8px 18px rgba(255,255,255,.06),0 10px 30px rgba(20,30,80,.14)}
-main{max-width:960px;margin:0 auto;padding:16px 14px 120px;display:grid;gap:14px}
+main{max-width:960px;margin:0 auto;padding:16px 14px 120px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 section{padding:18px;min-width:0}
 h2{font-size:14px;font-weight:600;color:var(--muted);margin-bottom:8px}
-.total{font-size:42px;font-weight:700;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.total{font-size:clamp(30px,11vw,42px);font-weight:700;letter-spacing:-1px;font-variant-numeric:tabular-nums}
 .muted{color:var(--muted);font-size:13px}
-.accounts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.accounts div{padding:12px;border-radius:20px}
-.accounts b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.accounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.accounts div{padding:12px 4px;border-radius:20px;text-align:center}
+.accounts b{display:block;white-space:nowrap;font-size:clamp(12px,4vw,17px);font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+h2,section>.total,section>.muted,.big,.two section,.total+.muted{text-align:center}
+.two section{padding:18px 6px}
 .in{color:var(--in)}.out{color:var(--out)}
-.big{font-size:24px;font-weight:700}
+.big{white-space:nowrap;font-size:clamp(17px,6vw,24px);font-weight:700}
 .month{display:flex;align-items:center;justify-content:space-between;padding:8px}
 .month b{text-transform:capitalize}
 button,input,select{font:inherit;color:inherit}
@@ -39,10 +43,13 @@ button.row{background:none;border-width:0 0 1px;border-radius:0;padding:10px 0;t
 details summary{list-style:none;cursor:pointer}
 details .sub{padding-left:18px;font-size:14px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
-.dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:2px;padding:7px;border-radius:99px;width:min(96vw,460px);justify-content:space-between;z-index:2}
-.dock button{border:0;background:none;padding:9px 8px;font-size:13px}
-.dock button.on{background:var(--edge);font-weight:600}
-.dock .plus{background:var(--accent);color:#fff;font-size:26px;line-height:1;width:52px;height:52px;flex:none}
+/* Cinque colonne uguali: il riquadro di selezione riempie tutta l'altezza della barra e ne segue la curva. */
+.dock{position:fixed;left:14px;right:14px;margin:0 auto;max-width:440px;bottom:calc(12px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));height:64px;border-radius:32px;overflow:hidden;z-index:2}
+.dock button{border:0;background:none;padding:0;height:100%;border-radius:32px;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
+.dock button.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.dock button:active{transform:none}
+.dock svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dock .plus{place-self:center;width:52px;height:52px;border-radius:50%;background:var(--accent);color:#fff;font-size:28px;line-height:1}
 dialog{margin:auto;width:min(94vw,440px);max-height:92dvh;padding:20px;color:var(--text);overflow:auto}
 dialog::backdrop{background:rgba(10,14,35,.35);backdrop-filter:blur(4px)}
 form{display:grid;gap:12px}
@@ -54,5 +61,5 @@ select option{background:var(--bg);color:var(--text)}
 .seg button.on{background:var(--accent);color:#fff}
 .actions{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .error{color:var(--out);font-size:13px;min-height:1em}
-@media (min-width:760px){main{grid-template-columns:1fr 1fr;align-items:start}.wide{grid-column:1/-1}}
+@media (min-width:760px){main{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.wide{grid-column:1/-1}}
 [hidden]{display:none!important}
