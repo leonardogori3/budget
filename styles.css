@@ -82,3 +82,5 @@ dialog .error:empty{display:none}
 dialog{background:rgba(248,250,255,.92)}
 dialog::backdrop{background:rgba(255,255,255,.6)}
 input,select,dialog button:not(.on):not(.primary){border-color:rgba(90,110,170,.2)}
+/* Schermo intero: il contenuto scorre da bordo a bordo, lasciando spazio solo al foro della fotocamera a inizio pagina. */
+main{padding-top:calc(16px + env(safe-area-inset-top))}
