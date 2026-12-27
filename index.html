@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#e9eefb" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0b0d18" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light">
 <title>Budget</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -21,6 +21,10 @@
   <button data-view="settings" aria-label="Altro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.2"/></svg></button>
 </nav>
 <dialog id="sheet" class="glass"></dialog>
+<script>
+// Blocca lo zoom a due dita anche se il browser ignora il meta viewport.
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
