@@ -84,3 +84,21 @@ dialog::backdrop{background:rgba(255,255,255,.6)}
 input,select,dialog button:not(.on):not(.primary){border-color:rgba(90,110,170,.2)}
 /* Schermo intero: il contenuto scorre da bordo a bordo, lasciando spazio solo al foro della fotocamera a inizio pagina. */
 main{padding-top:calc(16px + env(safe-area-inset-top))}
+/* Sfondo bianco pieno, uguale alle barre di sistema; il colore "vetro" sta solo nei riquadri. */
+.blobs{display:none}
+.glass{background:linear-gradient(150deg,rgba(214,230,255,.62),rgba(236,230,255,.5));box-shadow:inset 0 1px 1px #fff,0 3px 10px rgba(40,60,130,.07)}
+.glass .glass,dialog.glass{box-shadow:none}
+dialog.glass{background:#f6f8ff}
+.dock.glass{background:rgba(240,244,255,.88);box-shadow:0 3px 12px rgba(40,60,130,.1)}
+/* Dissolvenza ai bordi: scorrendo, i riquadri sfumano nel bianco invece di essere tagliati. */
+body::before,body::after{content:"";position:fixed;left:0;right:0;pointer-events:none;z-index:1}
+body::before{top:0;height:36px;background:linear-gradient(#fff 15%,rgba(255,255,255,0))}
+body::after{bottom:0;height:calc(100px + env(safe-area-inset-bottom));background:linear-gradient(rgba(255,255,255,0),#fff 75%)}
+main{padding-top:calc(30px + env(safe-area-inset-top));padding-bottom:130px}
+/* Riquadri bianchi, tutti uguali: li separa solo un bordo sottile con un'ombra leggera. */
+.glass,.dock.glass,dialog.glass{background:#fff;border:1px solid rgba(25,40,90,.07);box-shadow:0 2px 12px rgba(25,40,90,.06)}
+.glass .glass{box-shadow:none}
+.month button,input,select,dialog button:not(.on):not(.primary){background:#fff;border:1px solid rgba(25,40,90,.1)}
+/* Dissolvenza morbida in alto, senza un bordo visibile. */
+body::before{height:48px;background:linear-gradient(#fff 0,#fff 8%,rgba(255,255,255,.92) 30%,rgba(255,255,255,.65) 55%,rgba(255,255,255,.3) 78%,rgba(255,255,255,0))}
+main{padding-top:calc(42px + env(safe-area-inset-top))}
