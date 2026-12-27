@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#8fb4ff">
+<title>Budget</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
+<main id="app"></main>
+<nav class="dock glass">
+  <button data-view="home" class="on">Home</button>
+  <button data-view="list">Movimenti</button>
+  <button id="add" class="plus" aria-label="Nuovo movimento">+</button>
+  <button data-view="cats">Categorie</button>
+  <button data-view="settings">Altro</button>
+</nav>
+<dialog id="sheet" class="glass"></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
